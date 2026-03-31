@@ -16,31 +16,35 @@ app.get("/", (req, res) => {
   res.send("Server is running");
 });
 
-app.post("/webhook", async (req, res) => {
-  try {
-    const data = req.body;
+app.post("/webhook", (req, res) => {
+  const data = req.body || {};  // 🛡️ prevent crash
 
-    const message =
+  console.log("Incoming data:", data);
+
+  const message =
 `📊 TRADE ALERT
 ━━━━━━━━━━━━━━
-📌 Symbol: ${data.exchange || "N/A"}:${data.ticker || "N/A"}
+📌 Symbol: ${(data.exchange || "N/A")}:${(data.ticker || "N/A")}
 📈 Side: ${data.side || "N/A"}
 💰 Price: ${data.price || "N/A"}
 ⏱️ TF: ${data.interval || "N/A"}
 ━━━━━━━━━━━━━━`;
 
-    await client.messages.create({
-      from: FROM,
-      to: TO,
-      body: message
-    });
+  // respond immediately (important for TradingView)
+  res.status(200).send("OK");
 
+  // send WhatsApp in background
+  client.messages.create({
+    from: FROM,
+    to: TO,
+    body: message
+  })
+  .then(() => {
     console.log("Message sent:", message);
-    res.send("Alert sent");
-  } catch (err) {
-    console.error("Error:", err.message);
-    res.status(500).send("Error sending message");
-  }
+  })
+  .catch((err) => {
+    console.error("TWILIO ERROR:", err.message);
+  });
 });
 
 const PORT = process.env.PORT || 3000;
